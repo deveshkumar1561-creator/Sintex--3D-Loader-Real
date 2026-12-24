@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sintex BAPL - 22ft Truck 3D Loader</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; overflow: hidden; display: flex; height: 100vh; }
+    #sidebar {
+      width: 340px; min-width: 310px; background: #1e293b; border-right: 1px solid #334155;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; z-index: 10;
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 18px; color: #fff; font-weight: 700; }
+    .header span { font-size: 11px; color: #94a3b8; display: block; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #059669; color: #fff; }
+    .badge.warn { background: #dc2626; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; }
+    .label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; display: block; }
+    input[type="text"], input[type="number"] {
+      width: 100%; background: #1e293b; border: 1px solid #475569; color: #fff;
+      padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .stat-val { font-size: 18px; font-weight: 800; color: #38bdf8; }
+    .stat-val.green { color: #4ade80; }
+    .stat-val.amber { color: #fbbf24; }
+    .stat-sub { font-size: 10px; color: #94a3b8; }
+    .step-row { margin-bottom: 10px; }
+    .step-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: middle; border: 1px solid rgba(255,255,255,0.4); }
+    .step-val { font-weight: 700; width: 58px; text-align: right; background: #1e293b; border: 1px solid #475569; color: #fff; border-radius: 4px; padding: 2px 5px; font-size: 12px; }
+    input[type="range"] { width: 100%; accent-color: #ef4444; cursor: pointer; }
+    .btn {
+      background: #e11d48; color: #fff; border: none; padding: 10px; border-radius: 8px;
+      font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; transition: 0.2s;
+    }
+    .btn:hover { background: #be123c; }
+    .btn.secondary { background: #334155; font-size: 12px; padding: 7px 10px; }
+    .btn.secondary:hover { background: #475569; }
+    #viewport { flex: 1; position: relative; background: radial-gradient(circle at center, #1e293b 0%, #090e1a 100%); }
+    #hud-top {
+      position: absolute; top: 14px; left: 16px; background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155; padding: 8px 14px; border-radius: 8px; pointer-events: none;
+    }
+    #hud-top .t { font-size: 10px; color: #94a3b8; }
+    #hud-top .p { font-size: 14px; font-weight: 700; color: #fff; }
+    #controls-bar {
+      position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #334155; border-radius: 999px;
+      padding: 6px 14px; display: flex; align-items: center; gap: 10px;
+    }
+    #controls-bar button {
+      background: #334155; color: #fff; border: none; border-radius: 50%; width: 32px; height: 32px;
+      cursor: pointer; font-weight: 700; font-size: 14px;
+    }
+    #controls-bar button.play { background: #e11d48; }
+    #step-label { font-size: 12px; font-weight: 700; color: #fde68a; min-width: 190px; text-align: center; }
+    @media (max-width: 768px) {
+      body { flex-direction: column; overflow-y: auto; }
+      #sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #334155; }
+      #viewport { height: 55vh; min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div class="header">
+      <div>
+        <h1>Sintex BAPL</h1>
+        <span>22FT TRUCK 3D LOADER (PHOTO-MATCHED)</span>
+      </div>
+      <div id="statusBadge" class="badge">OPTIMAL</div>
+    </div>
+
+    <div class="card">
+      <span class="label">Customer / Party Name</span>
+      <input type="text" id="custName" value="SRK DISTRIBUTORS" />
+    </div>
+
+    <div class="stats">
+      <div class="card">
+        <div id="statCft" class="stat-val">1044</div>
+        <div class="stat-sub">/ 1100 CFT</div>
+      </div>
+      <div class="card">
+        <div id="statPct" class="stat-val green">95%</div>
+        <div class="stat-sub">Volume</div>
+      </div>
+      <div class="card">
+        <div id="statWt" class="stat-val amber">6424</div>
+        <div class="stat-sub">KG Weight</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span class="label" style="margin:0;">Step-Wise CFT (Exact Sequence)</span>
+        <button class="btn secondary" style="width:auto; padding:2px 8px; font-size:10px;" onclick="toggleFrame()">Frame</button>
+      </div>
+
+      <div class="step-row">
+        <div class="step-head">
+          <span><i class="dot" style="background:linear-gradient(90deg,#dc2626 50%,#fff 50%);"></i>1. HotX CPVC Bundle</span>
+          <input class="step-val" type="number" id="valBundle" value="110" min="0" max="1100" />
+        </div>
+        <input type="range" id="rngBundle" min="0" max="600" value="110" />
+      </div>
+
+      <div class="step-row">
+        <div class="step-head">
+          <span><i class="dot" style="background:#94a3b8;"></i>2. Agri / SWR Pipe</span>
+          <input class="step-val" type="number" id="valPipe" value="586" min="0" max="1100" />
+        </div>
+        <input type="range" id="rngPipe" min="0" max="900" value="586" />
+      </div>
+
+      <div class="step-row">
+        <div class="step-head">
+          <span><i class="dot" style="background:#e11d48;"></i>3. HotX CPVC Box (Red)</span>
+          <input class="step-val" type="number" id="valCpvc" value="72" min="0" max="1100" />
+        </div>
+        <input type="range" id="rngCpvc" min="0" max="600" value="72" />
+      </div>
+
+      <div class="step-row">
+        <div class="step-head">
+          <span><i class="dot" style="background:#855e3c; border-color:#16a34a;"></i>4. AgriX Box (Kraft+Green)</span>
+          <input class="step-val" type="number" id="valAgri" value="68" min="0" max="1100" />
+        </div>
+        <input type="range" id="rngAgri" min="0" max="600" value="68" />
+      </div>
+
+      <div class="step-row" style="margin-bottom:0;">
+        <div class="step-head">
+          <span><i class="dot" style="background:#b08968; border-color:#1e1b18;"></i>5. SWRX Box (Kraft+Black)</span>
+          <input class="step-val" type="number" id="valSwr" value="208" min="0" max="1100" />
+        </div>
+        <input type="range" id="rngSwr" min="0" max="600" value="208" />
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="label">Total Dispatch Weight (KG)</span>
+      <input type="number" id="inpWeight" value="6424" min="0" max="20000" />
+    </div>
+
+    <button class="btn" onclick="copyExcelLink()">Copy Shareable Excel Link</button>
+  </div>
+
+  <div id="viewport">
+    <div id="hud-top">
+      <div class="t">22FT TRUCK (1100 CFT CAPACITY)</div>
+      <div id="hudParty" class="p">SRK DISTRIBUTORS</div>
+    </div>
+    <div id="controls-bar">
+      <button onclick="setStep(currentStep - 1)">&#8249;</button>
+      <button class="play" id="playBtn" onclick="togglePlay()">&#9654;</button>
+      <button onclick="setStep(currentStep + 1)">&#8250;</button>
+      <div id="step-label">Step 5/5: SWRX Box</div>
+    </div>
+  </div>
+
+  <script>
+    // Truck dimensions (scaled: 1 unit = 1 ft)
+    const TRUCK_L = 22, TRUCK_W = 7.5, TRUCK_H = 7;
+    const CAPACITY_CFT = 1100;
+
+    let scene, camera, renderer, controls, frameGroup, cargoGroup;
+    let currentStep = 5, playTimer = null;
+
+    const STEP_NAMES = [
+      "Step 0/5: Empty 22ft Truck",
+      "Step 1/5: HotX CPVC Bundle (Red/White)",
+      "Step 2/5: Agri / SWR Pipe (Grey)",
+      "Step 3/5: HotX CPVC Box (Red)",
+      "Step 4/5: AgriX Box (Kraft + Green)",
+      "Step 5/5: SWRX Box (Kraft + Black)"
+    ];
+
+    function makeLabelTexture(bgHex, textHex, title, sub) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 256, 160);
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 154);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(156, 20, 78, 86);
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(160, 24, 70, 18);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.fillText('Sintex', 176, 37);
+      ctx.fillStyle = textHex; ctx.font = 'bold 28px sans-serif'; ctx.fillText('Sintex', 18, 60);
+      ctx.font = 'bold 24px sans-serif'; ctx.fillText(title, 18, 92);
+      ctx.font = 'bold 12px sans-serif'; ctx.fillText(sub, 18, 120);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeBundleTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 0, 70, 128);
+      ctx.fillRect(150, 0, 50, 128);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('HotX', 12, 70);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const matCpvcBundle = new THREE.MeshStandardMaterial({ map: makeBundleTexture(), roughness: 0.45 });
+    const matGreyPipe   = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.15 });
+    const matCpvcBox    = new THREE.MeshStandardMaterial({ map: makeLabelTexture('#e11d48', '#ffffff', 'HotX', 'CPVC PLUS FITTINGS'), roughness: 0.7 });
+    const matAgriBox    = new THREE.MeshStandardMaterial({ map: makeLabelTexture('#b08968', '#166534', 'AgriX', 'AGRI UPVC FITTINGS'), roughness: 0.85 });
+    const matSwrBox     = new THREE.MeshStandardMaterial({ map: makeLabelTexture('#a47e53', '#1c1917', 'SWRX', 'UPVC SWR FITTINGS'), roughness: 0.85 });
+
+    function init3D() {
+      const vp = document.getElementById('viewport');
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(42, vp.clientWidth / vp.clientHeight, 0.5, 200);
+      camera.position.set(22, 14, 24);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(vp.clientWidth, vp.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      vp.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.target.set(0, 2.5, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const dir = new THREE.DirectionalLight(0xffffff, 0.85);
+      dir.position.set(18, 28, 16);
+      scene.add(dir);
+
+      const grid = new THREE.GridHelper(44, 22, 0x334155, 0x1e293b);
+      scene.add(grid);
+
+      // Truck base
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(TRUCK_L, 0.4, TRUCK_W),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+      );
+      base.position.y = 0.2;
+      scene.add(base);
+
+      // Cabin
+      const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 5.2, TRUCK_W - 0.3),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+      );
+      cab.position.set(-TRUCK_L / 2 - 2.1, 2.8, 0);
+      scene.add(cab);
+
+      // Frame wireframe
+      frameGroup = new THREE.Group();
+      const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(TRUCK_L, TRUCK_H, TRUCK_W));
+      const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+      line.position.y = 0.4 + TRUCK_H / 2;
+      frameGroup.add(line);
+      scene.add(frameGroup);
+
+      cargoGroup = new THREE.Group();
+      scene.add(cargoGroup);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = vp.clientWidth / vp.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(vp.clientWidth, vp.clientHeight);
+      });
+
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    function toggleFrame() { frameGroup.visible = !frameGroup.visible; }
+
+    function clearCargo() {
+      while (cargoGroup.children.length) cargoGroup.remove(cargoGroup.children[0]);
+    }
+
+    function buildLoad() {
+      clearCargo();
+      const b = Math.max(0, Number(document.getElementById('valBundle').value) || 0);
+      const p = Math.max(0, Number(document.getElementById('valPipe').value) || 0);
+      const c = Math.max(0, Number(document.getElementById('valCpvc').value) || 0);
+      const a = Math.max(0, Number(document.getElementById('valAgri').value) || 0);
+      const s = Math.max(0, Number(document.getElementById('valSwr').value) || 0);
+      const w = Math.max(0, Number(document.getElementById('inpWeight').value) || 0);
+      const total = b + p + c + a + s;
+      const pct = Math.round((total / CAPACITY_CFT) * 100);
+
+      document.getElementById('statCft').innerText = total;
+      document.getElementById('statPct').innerText = pct + '%';
+      document.getElementById('statWt').innerText = w;
+      const badge = document.getElementById('statusBadge');
+      if (total > CAPACITY_CFT) { badge.innerText = 'OVERLOAD'; badge.className = 'badge warn'; }
+      else { badge.innerText = 'OPTIMAL'; badge.className = 'badge'; }
+
+      document.getElementById('hudParty').innerText = document.getElementById('custName').value || 'PARTY';
+      document.getElementById('step-label').innerText = STEP_NAMES[currentStep];
+
+      const floorY = 0.4;
+      let pipeTopY = floorY;
+
+      // STEP 1: CPVC Bundle (Red/White poly wrapped cylinders)
+      if (currentStep >= 1 && b > 0) {
+        const layers = Math.max(1, Math.min(4, Math.ceil(b / 140)));
+        const cols = Math.min(8, Math.max(3, Math.ceil(b / (layers * 18))));
+        const r = 0.42;
+        const geo = new THREE.CylinderGeometry(r, r, TRUCK_L - 1.2, 14);
+        geo.rotateZ(Math.PI / 2);
+        for (let ly = 0; ly < layers; ly++) {
+          for (let co = 0; co < cols; co++) {
+            const m = new THREE.Mesh(geo, matCpvcBundle);
+            const z = -TRUCK_W / 2 + 0.65 + (co * ((TRUCK_W - 1.3) / Math.max(1, cols - 1)));
+            m.position.set(0, floorY + r + ly * (r * 1.85), cols === 1 ? 0 : z);
+            cargoGroup.add(m);
+          }
+        }
+        pipeTopY = Math.max(pipeTopY, floorY + layers * (r * 1.85));
+      }
+
+      // STEP 2: Agri / SWR Grey Pipes
+      if (currentStep >= 2 && p > 0) {
+        const layers = Math.max(1, Math.min(5, Math.ceil(p / 150)));
+        const cols = Math.min(10, Math.max(4, Math.ceil(p / (layers * 15))));
+        const r = 0.34;
+        const geo = new THREE.CylinderGeometry(r, r, TRUCK_L - 0.6, 12);
+        geo.rotateZ(Math.PI / 2);
+        for (let ly = 0; ly < layers; ly++) {
+          for (let co = 0; co < cols; co++) {
+            const m = new THREE.Mesh(geo, matGreyPipe);
+            const z = -TRUCK_W / 2 + 0.55 + (co * ((TRUCK_W - 1.1) / Math.max(1, cols - 1)));
+            m.position.set(0, pipeTopY + r + ly * (r * 1.78), z);
+            cargoGroup.add(m);
+          }
+        }
+        pipeTopY = pipeTopY + layers * (r * 1.78);
+      }
+
+      // Stack corrugated boxes on top of pipes
+      const boxList = [];
+      if (currentStep >= 3 && c > 0) {
+        const n = Math.max(1, Math.round(c / 4.2));
+        for (let i = 0; i < n; i++) boxList.push(matCpvcBox);
+      }
+      if (currentStep >= 4 && a > 0) {
+        const n = Math.max(1, Math.round(a / 4.2));
+        for (let i = 0; i < n; i++) boxList.push(matAgriBox);
+      }
+      if (currentStep >= 5 && s > 0) {
+        const n = Math.max(1, Math.round(s / 4.2));
+        for (let i = 0; i < n; i++) boxList.push(matSwrBox);
+      }
+
+      const bL = 1.9, bH = 1.25, bW = 1.5;
+      const maxCols = Math.floor((TRUCK_L - 0.8) / bL);
+      const maxRows = Math.floor((TRUCK_W - 0.4) / bW);
+      const boxGeo = new THREE.BoxGeometry(bL - 0.08, bH - 0.06, bW - 0.08);
+
+      boxList.forEach((mat, idx) => {
+        const perLayer = maxCols * maxRows;
+        const layer = Math.floor(idx / perLayer);
+        const rem = idx % perLayer;
+        const col = Math.floor(rem / maxRows);
+        const row = rem % maxRows;
+        const mesh = new THREE.Mesh(boxGeo, mat);
+        mesh.position.set(
+          -TRUCK_L / 2 + 1.3 + col * bL,
+          pipeTopY + bH / 2 + layer * bH,
+          -TRUCK_W / 2 + 1.0 + row * bW
+        );
+        cargoGroup.add(mesh);
+      });
+    }
+
+    function setStep(s) {
+      currentStep = Math.max(0, Math.min(5, s));
+      buildLoad();
+    }
+
+    function togglePlay() {
+      const btn = document.getElementById('playBtn');
+      if (playTimer) {
+        clearInterval(playTimer); playTimer = null; btn.innerHTML = '&#9654;';
+      } else {
+        if (currentStep >= 5) currentStep = 0;
+        btn.innerHTML = '&#10074;&#10074;';
+        buildLoad();
+        playTimer = setInterval(() => {
+          if (currentStep < 5) { currentStep++; buildLoad(); }
+          else { clearInterval(playTimer); playTimer = null; btn.innerHTML = '&#9654;'; }
+        }, 1200);
+      }
+    }
+
+    function syncInputs() {
+      const pairs = [
+        ['rngBundle', 'valBundle'], ['rngPipe', 'valPipe'],
+        ['rngCpvc', 'valCpvc'], ['rngAgri', 'valAgri'], ['rngSwr', 'valSwr']
+      ];
+      pairs.forEach(([r, v]) => {
+        document.getElementById(r).addEventListener('input', e => { document.getElementById(v).value = e.target.value; buildLoad(); });
+        document.getElementById(v).addEventListener('input', e => { document.getElementById(r).value = e.target.value; buildLoad(); });
+      });
+      ['custName', 'inpWeight'].forEach(id => document.getElementById(id).addEventListener('input', buildLoad));
+    }
+
+    function loadFromURL() {
+      const q = new URLSearchParams(window.location.search);
+      if (q.has('customer')) document.getElementById('custName').value = q.get('customer');
+      if (q.has('bundle')) { document.getElementById('valBundle').value = q.get('bundle'); document.getElementById('rngBundle').value = q.get('bundle'); }
+      if (q.has('pipe'))   { document.getElementById('valPipe').value = q.get('pipe'); document.getElementById('rngPipe').value = q.get('pipe'); }
+      if (q.has('cpvc'))   { document.getElementById('valCpvc').value = q.get('cpvc'); document.getElementById('rngCpvc').value = q.get('cpvc'); }
+      if (q.has('agri'))   { document.getElementById('valAgri').value = q.get('agri'); document.getElementById('rngAgri').value = q.get('agri'); }
+      if (q.has('swr'))    { document.getElementById('valSwr').value = q.get('swr'); document.getElementById('rngSwr').value = q.get('swr'); }
+      if (q.has('weight')) document.getElementById('inpWeight').value = q.get('weight');
+    }
+
+    function copyExcelLink() {
+      const c = encodeURIComponent(document.getElementById('custName').value);
+      const b = document.getElementById('valBundle').value;
+      const p = document.getElementById('valPipe').value;
+      const cp = document.getElementById('valCpvc').value;
+      const ag = document.getElementById('valAgri').value;
+      const sw = document.getElementById('valSwr').value;
+      const wt = document.getElementById('inpWeight').value;
+      const url = `${window.location.origin}${window.location.pathname}?customer=${c}&bundle=${b}&pipe=${p}&cpvc=${cp}&agri=${ag}&swr=${sw}&weight=${wt}`;
+      navigator.clipboard.writeText(url).then(() => alert('Excel Link Copied!\n' + url));
+    }
+
+    init3D();
+    loadFromURL();
+    syncInputs();
+    buildLoad();
+  </script>
+</body>
+</html>
